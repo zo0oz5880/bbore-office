@@ -239,6 +239,7 @@ const Store = {
   state: null,
   remoteRef: null,
   remoteOn: false,
+  ready: false,
   saveTimer: null,
 
   normalize(raw) {
@@ -277,7 +278,7 @@ const Store = {
     } catch (e) {
       /* 저장 공간이 막힌 브라우저에서는 조용히 넘어갑니다 */
     }
-    if (!this.remoteOn) return;
+    if (!this.remoteOn || !this.ready) return;
     clearTimeout(this.saveTimer);
     this.saveTimer = setTimeout(() => {
       this.saveTimer = null;
@@ -321,6 +322,8 @@ const Store = {
 
       ref.on('value', snap => {
         const value = snap.val();
+        /* 첫 원격 값을 받기 전에는 DB로 쓰지 않습니다(로컬 시드로 덮어쓰기 방지). */
+        this.ready = true;
         if (!value) return;
         /* 이 기기에서 아직 못 올린 변경이 있으면 원격 값으로 덮지 않습니다. */
         if (this.saveTimer) return;
