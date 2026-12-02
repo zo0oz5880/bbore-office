@@ -865,10 +865,12 @@ function switchTab(id, opts) {
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + id));
   if (location.hash.slice(1) !== id) history.replaceState(null, '', '#' + id);
   const activeTab = document.getElementById('tab-' + id);
-  if (activeTab && activeTab.scrollIntoView) {
-    activeTab.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+  if (!opts || !opts.keepScroll) {
+    if (activeTab && activeTab.scrollIntoView) {
+      activeTab.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
-  if (!opts || !opts.keepScroll) window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function selectPart(id) {
