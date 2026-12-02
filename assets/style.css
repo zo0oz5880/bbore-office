@@ -414,6 +414,10 @@ code { background: var(--card-soft); border-radius: 6px; padding: 1px 5px; font-
 .stat.hl .v { color: var(--blue); }
 .stat.warn .v { color: var(--amber); }
 
+.stat-grid.six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.stat.span2 { grid-column: span 2; }
+.stat.span3 { grid-column: span 3; }
+
 .part-foot {
   display: flex;
   align-items: center;
@@ -612,7 +616,7 @@ code { background: var(--card-soft); border-radius: 6px; padding: 1px 5px; font-
 }
 .entry-body { flex: 1 1 auto; min-width: 0; }
 .entry-body strong { display: block; font-size: 13px; font-weight: 800; line-height: 1.4; }
-.entry-body span { display: block; font-size: 11.5px; color: var(--ink-3); line-height: 1.45; margin-top: 1px; }
+.entry-body > span { display: block; font-size: 11.5px; color: var(--ink-3); line-height: 1.45; margin-top: 1px; }
 .entry-badge {
   display: inline-block;
   vertical-align: 1px;

@@ -623,14 +623,15 @@ function renderReviews() {
   const stats = $('#reviewStats');
   if (!stats) return;
   const items = [
-    { v: num(rv.written), l: '작성' },
-    { v: num(rv.points), l: '리뷰어 점수', hl: true },
-    { v: num(rv.pending), l: '미작성', warn: true },
-    { v: esc(rv.rank) + '등', l: '랭킹' },
-    { v: num(rv.helpful) + '명', l: '도움' }
+    { v: num(rv.written), l: '작성', cls: 'span2' },
+    { v: num(rv.points), l: '리뷰어 점수', hl: true, cls: 'span2' },
+    { v: num(rv.pending), l: '미작성', warn: true, cls: 'span2' },
+    { v: esc(rv.rank) + '등', l: '랭킹', cls: 'span3' },
+    { v: num(rv.helpful) + '명', l: '도움', cls: 'span3' }
   ];
+  stats.classList.add('six');
   stats.innerHTML = items.map(s => `
-    <div class="stat ${s.hl ? 'hl' : ''} ${s.warn ? 'warn' : ''}">
+    <div class="stat ${s.hl ? 'hl' : ''} ${s.warn ? 'warn' : ''} ${s.cls || ''}">
       <div class="v">${s.v}</div><div class="l">${esc(s.l)}</div>
     </div>`).join('');
 
