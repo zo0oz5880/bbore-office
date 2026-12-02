@@ -544,7 +544,8 @@ function renderToggles() {
   const themeBtn = $('#themeToggle');
   if (themeBtn) {
     themeBtn.setAttribute('aria-pressed', String(night));
-    themeBtn.textContent = night ? '☀️ 낮 테마' : '🌙 밤 테마';
+    themeBtn.textContent = night ? '☀️' : '🌙';
+    themeBtn.setAttribute('aria-label', night ? '낮 테마로 바꾸기' : '밤 테마로 바꾸기');
   }
   const motion = Store.state.motion !== false;
   const motionBtn = $('#motionToggle');
@@ -573,7 +574,7 @@ function sponsorItem(s) {
     if (s.approve) tags.push(`<span class="tag soon">${esc(md(s.approve))} 승인 예정</span>`);
     tags.push('<span class="tag">검수 대기</span>');
   } else {
-    if (s.period) tags.push(`<span class="tag">등록 ${esc(s.period.replace('~', '~'))}</span>`);
+    if (s.period) tags.push(`<span class="tag">등록 ${esc(String(s.period).split('~').map(p => md(p.trim())).join('~'))}</span>`);
     if (s.photos) tags.push(`<span class="tag">사진 ${esc(s.photos)}장</span>`);
   }
   return `
