@@ -240,6 +240,7 @@ const Store = {
   remoteRef: null,
   remoteOn: false,
   ready: false,
+  localFallback: false,
   saveTimer: null,
 
   normalize(raw) {
@@ -298,6 +299,13 @@ const Store = {
     const cfg = FIREBASE_CONFIG;
     if (!cfg || !cfg.databaseURL) return;
     const el = $('#saveState');
+    setTimeout(() => {
+      if (!this.ready) {
+        this.localFallback = true;
+        renderAll();
+        if (el) el.textContent = '이 브라우저 저장본으로 보는 중 (연결 대기)';
+      }
+    }, 12000);
     try {
       await loadScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js');
       await loadScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js');
@@ -355,6 +363,8 @@ function loadScript(src) {
 }
 
 /* ---------- 계산 ---------- */
+
+const syncPending = () => !Store.ready && !Store.localFallback;
 
 function counts() {
   const s = Store.state;
@@ -768,14 +778,15 @@ function renderBoard() {
   const c = counts();
   const board = $('#board');
   if (!board) return;
+  const pending = syncPending();
   board.innerHTML = c.cats.map(cat => `
     <section class="column" aria-label="${esc(cat.name)}">
       <div class="column-head">
         <span class="title">${cat.emoji} ${esc(cat.name)}</span>
-        <span class="count">${cat.open}</span>
+        <span class="count">${pending ? '·' : cat.open}</span>
       </div>
       <ul class="tasks">
-        ${cat.items.length ? cat.items.map(t => `
+        ${pending ? '<li class="empty">불러오는 중…</li>' : cat.items.length ? cat.items.map(t => `
           <li class="task ${t.done ? 'done' : ''}" data-id="${esc(t.id)}">
             <button class="check" type="button" data-act="toggle" data-id="${esc(t.id)}"
                     aria-label="${t.done ? '완료 취소' : '완료로 표시'}" aria-pressed="${t.done}">✓</button>
@@ -789,13 +800,14 @@ function renderBoard() {
       </form>
     </section>`).join('');
   const sum = $('#workSummary');
-  if (sum) sum.textContent = `남은 일 ${c.open}개 · 끝낸 일 ${c.done}개`;
+  if (sum) sum.textContent = pending ? 'DB에서 불러오는 중…' : `남은 일 ${c.open}개 · 끝낸 일 ${c.done}개`;
 }
 
 function renderMinutes() {
   const list = Store.state.minutes;
   const el = $('#minuteList');
   if (!el) return;
+  if (syncPending()) { el.innerHTML = '<p class="empty">불러오는 중…</p>'; return; }
   el.innerHTML = list.length
     ? list.map(m => `
       <article class="minute" data-id="${esc(m.id)}">
@@ -813,6 +825,7 @@ function renderNotes() {
   const list = Store.state.notes;
   const el = $('#noteList');
   if (!el) return;
+  if (syncPending()) { el.innerHTML = '<p class="empty">불러오는 중…</p>'; return; }
   el.innerHTML = list.length
     ? list.map(n => `
       <article class="note" data-id="${esc(n.id)}">${esc(n.text)}
