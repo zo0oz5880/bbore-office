@@ -1009,6 +1009,8 @@ function initEvents() {
 
 /* ---------- 시작 ---------- */
 
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+
 Store.load();
 renderAll();
 initEvents();
