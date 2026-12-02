@@ -6,6 +6,7 @@
 :root {
   --bg: #eef0f5;
   --bg-2: #e7eaf2;
+  --bg-top: #f8f9fd;
   --card: #ffffff;
   --card-soft: #f5f6fa;
   --ink: #101828;
@@ -29,6 +30,7 @@
 [data-theme="night"] {
   --bg: #0d1220;
   --bg-2: #0a0f1a;
+  --bg-top: #172033;
   --card: #161e2e;
   --card-soft: #1d2637;
   --ink: #eef2f8;
@@ -49,7 +51,7 @@ html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
   background:
-    radial-gradient(120% 60% at 50% 0%, #f7f8fc 0%, rgba(247, 248, 252, 0) 60%),
+    radial-gradient(120% 60% at 50% 0%, var(--bg-top) 0%, rgba(255, 255, 255, 0) 62%),
     linear-gradient(180deg, var(--bg) 0%, var(--bg-2) 100%);
   background-attachment: fixed;
   color: var(--ink);
