@@ -255,9 +255,11 @@ const Store = {
     out.reviews.queue = toList(out.reviews.queue);
     if (!Array.isArray(out.bueop) || !out.bueop.length) out.bueop = clone(SEED.bueop);
     out.wish = Object.assign(clone(SEED.wish), out.wish && typeof out.wish === 'object' ? out.wish : {});
-    out.entries = Object.assign(clone(SEED.entries), out.entries && typeof out.entries === 'object' ? out.entries : {});
-    ['done', 'keyring', 'user', 'youtube'].forEach(k => { out.entries[k] = toList(out.entries[k]); });
-    if (!out.entries.done.length && !out.entries.keyring.length) out.entries = clone(SEED.entries);
+    /* entries 는 DB에 있는 묶음만 그대로 쓰고, 없을 때만 시드로 채웁니다.
+       (원격에 없는 user·youtube 를 시드로 되살려 옛 응모가 섞이는 것을 막습니다) */
+    const rawEntries = out.entries && typeof out.entries === 'object' ? out.entries : null;
+    out.entries = rawEntries ? Object.assign({}, rawEntries) : clone(SEED.entries);
+    ENTRY_KEYS.forEach(k => { out.entries[k] = toList(out.entries[k]); });
     if (out.theme !== 'night') out.theme = 'cream';
     out.motion = out.motion !== false;
     return out;
@@ -477,29 +479,31 @@ function partData(id) {
   }
   if (id === 'entries') {
     const en = Store.state.entries;
-    const userAll = en.user.length + en.youtube.length;
-    const keyDone = en.keyring.filter(k => k.done).length;
+    const items = collectEntries();
+    const open = items.filter(i => i.state === 'open').length;
+    const applied = items.filter(i => i.applied).length;
+    const mine = items.filter(i => i.owner === 'me' && i.state === 'open').length;
     return {
-      title: '응모방', tag: `${en.source} · ${md(en.date)}`, goto: 'entries', btn: '응모방 열기',
-      sub: `오늘 마감 ${en.total}건 중 대리 ${en.done.length + keyDone}건 처리했어요.`,
+      title: '응모방', tag: `${en.source || '핫딜헌터'} · ${md(en.date)}`, goto: 'entries', btn: '응모방 열기',
+      sub: open ? `미신청 ${open}건, 응모완료 ${applied}건이에요.` : `응모 ${applied}건을 다 마쳤어요.`,
       stats: [
-        { v: en.done.length, l: '미니 완료' },
-        { v: en.keyring.length, l: '키링 할당', hl: true },
-        { v: userAll, l: '보람 님 몫', warn: true }
+        { v: open, l: '미신청', warn: true },
+        { v: applied, l: '응모완료', hl: true },
+        { v: mine, l: '내 몫' }
       ],
-      note: en.user.some(u => u.hot) ? '대구광역시 오늘 18:00 마감' : '남은 건 마감 순서대로'
+      note: mine ? `막힌 ${mine}건은 직접 열어야 해요` : '남은 건 마감 순서대로'
     };
   }
   if (id === 'keyring') {
-    const en = Store.state.entries;
-    const keyDone = en.keyring.filter(k => k.done).length;
+    const items = collectEntries().filter(i => i.owner === 'keyring');
+    const keyDone = items.filter(i => i.applied).length;
     return {
       title: '키링', tag: '보조 · 비로그인 설문', goto: 'entries', btn: '응모방 열기',
-      sub: keyDone ? `${keyDone}건 했고 ${en.keyring.length - keyDone}건 남았어요.` : `설문·폼 ${en.keyring.length}건을 맡고 있어요.`,
+      sub: keyDone ? `${keyDone}건 했고 ${items.length - keyDone}건 남았어요.` : `설문·폼 ${items.length}건을 맡고 있어요.`,
       stats: [
-        { v: en.keyring.length, l: '할당' },
+        { v: items.length, l: '할당' },
         { v: keyDone, l: '완료', hl: true },
-        { v: en.keyring.length - keyDone, l: '남음' }
+        { v: items.length - keyDone, l: '남음' }
       ],
       note: '설문·폼은 키링, 인스타 로그인 응모는 미니'
     };
@@ -680,77 +684,189 @@ function renderReviews() {
   }
 }
 
-function entryRow(item, opts) {
-  const o = opts || {};
-  const badge = o.badge ? ` <span class="entry-badge ${o.badgeClass || ''}">${esc(o.badge)}</span>` : '';
-  const link = item.link
-    ? `<a class="entry-link" href="${esc(item.link)}" target="_blank" rel="noopener" aria-label="${esc(item.name)} 이벤트 열기">↗</a>`
-    : '';
+/* ---------- 응모방 (응모 보드) ---------- */
+
+const ENTRY_KEYS = ['blocked', 'user', 'youtube', 'keyring', 'bada', 'done'];
+
+const ENTRY_GROUPS = [
+  { key: 'blocked', label: '막힘', cls: 'blocked', owner: 'me' },
+  { key: 'user', label: '내 몫', cls: 'self', owner: 'me' },
+  { key: 'youtube', label: '유튜브', cls: 'self', owner: 'me' },
+  { key: 'keyring', label: '키링·바다', cls: 'keyring', owner: 'keyring' },
+  { key: 'bada', label: '바다', cls: 'keyring', owner: 'keyring' },
+  { key: 'done', label: '응모완료', cls: 'mini', owner: 'mini' }
+];
+
+const ENTRY_FILTERS = [
+  { id: 'all', label: '전체', test: () => true },
+  { id: 'open', label: '미신청', test: i => i.state === 'open' },
+  { id: 'mine', label: '내 몫', test: i => i.owner === 'me' },
+  { id: 'blocked', label: '막힘', test: i => i.group === 'blocked' },
+  { id: 'keyring', label: '키링·바다', test: i => i.owner === 'keyring' },
+  { id: 'done', label: '완료', test: i => i.applied },
+  { id: 'result', label: '결과', test: i => i.state === 'wait' || i.state === 'won' || i.state === 'lost' }
+];
+
+let entryFilter = 'all';
+
+function collectEntries() {
+  const en = Store.state.entries || {};
+  const out = [];
+  ENTRY_GROUPS.forEach(g => {
+    toList(en[g.key]).forEach(it => {
+      if (!it || it.id == null) return;
+      const applied = g.key === 'done' ? true : !!it.done;
+      let state = applied ? 'applied' : 'open';
+      if (applied && (it.result === 'wait' || it.result === 'won' || it.result === 'lost')) state = it.result;
+      out.push({
+        id: String(it.id),
+        name: it.name || '(제목 없음)',
+        prize: it.prize || '',
+        how: it.how || it.via || '',
+        link: it.link || '',
+        due: it.due || '',
+        deadline: it.deadline || '',
+        done: !!it.done,
+        result: it.result || '',
+        appliedAt: it.appliedAt || '',
+        hot: !!it.hot,
+        partial: !!it.partial,
+        group: g.key,
+        groupLabel: g.label,
+        groupCls: g.cls,
+        owner: g.owner,
+        applied,
+        state
+      });
+    });
+  });
+  const order = { open: 0, applied: 1, wait: 2, won: 3, lost: 4 };
+  out.sort((a, b) => (order[a.state] == null ? 5 : order[a.state]) - (order[b.state] == null ? 5 : order[b.state]));
+  return out;
+}
+
+function todayISO() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/* 항목의 완료·결과를 DB에 저장합니다(기존 필드 묶음은 그대로 두고 항목만 갱신). */
+function applyEntryPatch(id, patch) {
+  const en = Store.state.entries || {};
+  let hit = null;
+  Object.keys(en).forEach(k => {
+    if (!Array.isArray(en[k])) return;
+    en[k].forEach(it => {
+      if (it && String(it.id) === String(id)) {
+        Object.assign(it, patch);
+        hit = it;
+      }
+    });
+  });
+  if (!hit) return false;
+  Store.save();
+  renderAll();
+  return true;
+}
+
+function deadlineBadge(it, en) {
+  if (it.state !== 'open') return '';
+  if (it.due) return `<span class="eb dday">${esc(it.due)}</span>`;
+  const d = it.deadline || en.date;
+  const n = daysUntil(d);
+  if (n === null) return '';
+  if (n === 0) return '<span class="eb dday">오늘 마감</span>';
+  if (n === 1) return '<span class="eb dday soon">내일 마감</span>';
+  if (n > 1 && n <= 7) return `<span class="eb dday soon">D-${n}</span>`;
+  if (n > 7) return `<span class="eb">~${esc(md(d))}</span>`;
+  return '<span class="eb">마감 지남</span>';
+}
+
+function entryCard(it, en) {
+  const badges = [`<span class="eb ${it.groupCls}">${esc(it.groupLabel)}</span>`];
+  if (it.partial) badges.push('<span class="eb dday soon">일부 남음</span>');
+  badges.push(deadlineBadge(it, en));
+  const dateText = it.appliedAt
+    ? `${md(it.appliedAt)} 응모`
+    : (it.state === 'open' && (it.deadline || en.date)) ? `~${md(it.deadline || en.date)}` : '';
+  const results = it.applied ? `
+      <div class="ec-results">
+        <span class="lbl">결과</span>
+        <button class="rchip wait" type="button" data-entry-result="wait" data-entry-id="${esc(it.id)}" aria-pressed="${it.result === 'wait'}">발표대기</button>
+        <button class="rchip won" type="button" data-entry-result="won" data-entry-id="${esc(it.id)}" aria-pressed="${it.result === 'won'}">당첨</button>
+        <button class="rchip lost" type="button" data-entry-result="lost" data-entry-id="${esc(it.id)}" aria-pressed="${it.result === 'lost'}">미당첨</button>
+      </div>` : '';
+  const doneBtn = it.group === 'done'
+    ? '<span class="ec-done on">✓ 완료</span>'
+    : `<button class="ec-done" type="button" data-entry-done="${esc(it.id)}" aria-pressed="${it.applied}" aria-label="${it.applied ? '응모 완료 취소' : '응모 완료로 표시'}">${it.applied ? '✓ 완료' : '완료'}</button>`;
+  const openBtn = it.link
+    ? `<a class="ec-open" href="${esc(it.link)}" target="_blank" rel="noopener">바로 열기 ↗</a>`
+    : '<span class="ec-open" aria-disabled="true">링크 없음</span>';
   return `
-    <div class="entry-row">
-      <div class="entry-body">
-        <strong>${esc(item.name)}${badge}</strong>
-        <span>${esc(o.sub || item.prize || '')}</span>
-      </div>${link}
-    </div>`;
+    <article class="entry-card ${it.applied ? 'is-done' : ''}" data-entry-id="${esc(it.id)}">
+      <div class="ec-head">${badges.join('')}<span class="ec-date">${esc(dateText)}</span></div>
+      <h3 class="ec-title">${esc(it.name)}</h3>
+      ${it.prize ? `<p class="ec-prize"><i>🎁</i><span>${esc(it.prize)}</span></p>` : ''}
+      ${it.how ? `<p class="ec-how">${esc(it.how)}</p>` : ''}
+      <div class="ec-foot">${openBtn}${doneBtn}</div>
+      ${results}
+    </article>`;
 }
 
 function renderEntries() {
-  const en = Store.state.entries;
+  const board = $('#entryCards');
+  if (!board) return;
+  const en = Store.state.entries || {};
+  const items = collectEntries();
+  const counts = { open: 0, applied: 0, wait: 0, won: 0 };
+  items.forEach(i => {
+    if (i.state === 'open') counts.open += 1;
+    if (i.applied) counts.applied += 1;
+    if (i.state === 'wait') counts.wait += 1;
+    if (i.state === 'won') counts.won += 1;
+  });
+
   const stats = $('#entryStats');
-  if (!stats) return;
-  const userAll = en.user.length + en.youtube.length;
-  stats.innerHTML = [
-    { v: en.done.length, l: '미니 완료' },
-    { v: en.keyring.length, l: '키링 할당', hl: true },
-    { v: userAll, l: '보람 님 몫', warn: true }
-  ].map(s => `
-    <div class="stat ${s.hl ? 'hl' : ''} ${s.warn ? 'warn' : ''}">
-      <div class="v">${esc(s.v)}</div><div class="l">${esc(s.l)}</div>
-    </div>`).join('');
+  if (stats) {
+    stats.innerHTML = [
+      { cls: 'open', v: counts.open, l: '미신청' },
+      { cls: 'applied', v: counts.applied, l: '응모완료' },
+      { cls: 'wait', v: counts.wait, l: '발표대기' },
+      { cls: 'won', v: counts.won, l: '당첨' }
+    ].map(s => `<div class="es ${s.cls}"><b>${num(s.v)}</b><span>${esc(s.l)}</span></div>`).join('');
+  }
 
-  const total = $('#entryTotal');
-  if (total) total.textContent = `마감 ${num(en.total)}건`;
+  const sub = $('#entryHeroSub');
+  if (sub) {
+    const weekday = en.date ? '일월화수목금토'[new Date(en.date + 'T00:00:00').getDay()] : '';
+    sub.textContent = [
+      en.source || '핫딜헌터',
+      en.date ? `${md(en.date)} ${weekday} 마감 ${num(en.total || items.length)}건` : `${items.length}건`,
+      counts.open ? `${counts.open}건 남음` : '다 끝냈어요'
+    ].join(' · ');
+  }
+
+  const pts = $('#entryPoints');
+  if (pts) {
+    const rv = Store.state.reviews || {};
+    pts.textContent = `${num(rv.points)}P`;
+  }
   const note = $('#entryNote');
-  if (note) {
-    note.textContent = `오늘 마감 ${num(en.total)}건을 미니 ${en.done.length}건 · 키링 ${en.keyring.length}건 · 보람 님 ${userAll}건으로 나눴어요.`;
+  if (note && en.note) note.textContent = en.note;
+
+  const chips = $('#entryChips');
+  if (chips) {
+    chips.innerHTML = ENTRY_FILTERS.map(f => {
+      const n = items.filter(f.test).length;
+      return `<button class="echip" type="button" data-efilter="${f.id}" aria-pressed="${entryFilter === f.id}">${esc(f.label)}<em>${num(n)}</em></button>`;
+    }).join('');
   }
 
-  const mini = $('#miniDoneList');
-  if (mini) {
-    mini.innerHTML = en.done.map(e => entryRow(e, {
-      badge: e.partial ? '폼 남음' : '완료',
-      badgeClass: e.partial ? 'soon' : 'ok',
-      sub: [e.prize, e.how].filter(Boolean).join(' · ')
-    })).join('') || '<p class="empty">아직 완료한 응모가 없어요.</p>';
-  }
-  const mc = $('#miniDoneCount');
-  if (mc) mc.textContent = `${en.done.length}건`;
-
-  const keyring = $('#keyringList');
-  if (keyring) {
-    keyring.innerHTML = en.keyring.map(k => entryRow(k, {
-      badge: k.done ? '완료' : '대기',
-      badgeClass: k.done ? 'ok' : '',
-      sub: [k.prize, k.via].filter(Boolean).join(' · ')
-    })).join('') || '<p class="empty">배정된 설문·폼이 없어요.</p>';
-  }
-  const kc = $('#keyringCount');
-  if (kc) kc.textContent = `${en.keyring.length}건`;
-
-  const user = $('#userList');
-  if (user) {
-    user.innerHTML = en.user.map(u => entryRow(u, {
-      badge: u.due || '오늘',
-      badgeClass: u.hot ? 'hot' : '',
-      sub: [u.prize, u.how].filter(Boolean).join(' · ')
-    })).join('') || '<p class="empty">직접 하실 몫이 없어요.</p>';
-  }
-
-  const yt = $('#youtubeList');
-  if (yt) {
-    yt.innerHTML = en.youtube.map(y => entryRow(y, { sub: y.prize })).join('');
-  }
+  const active = ENTRY_FILTERS.find(f => f.id === entryFilter) || ENTRY_FILTERS[0];
+  const shown = items.filter(active.test);
+  board.innerHTML = shown.length
+    ? shown.map(it => entryCard(it, en)).join('')
+    : `<div class="ec-empty"><b>🍃</b>${entryFilter === 'all' ? '오늘 올라온 응모가 없어요.' : `‘${esc(active.label)}’에 해당하는 응모가 없어요.`}</div>`;
 }
 
 function renderBueop() {
@@ -998,6 +1114,44 @@ function initEvents() {
     Store.state.notes = Store.state.notes.filter(n => n.id !== btn.dataset.id);
     Store.save(); renderAll();
   });
+
+  /* 응모방 */
+  const entryPanel = $('#panel-entries');
+  if (entryPanel) {
+    entryPanel.addEventListener('click', e => {
+      const chip = e.target.closest('[data-efilter]');
+      if (chip) {
+        entryFilter = chip.dataset.efilter;
+        renderEntries();
+        return;
+      }
+      const doneBtn = e.target.closest('[data-entry-done]');
+      if (doneBtn) {
+        const id = doneBtn.dataset.entryDone;
+        const it = collectEntries().find(x => x.id === id);
+        if (!it) return;
+        const next = !it.applied;
+        applyEntryPatch(id, {
+          done: next,
+          appliedAt: next ? todayISO() : null,
+          result: next ? (it.result || null) : null
+        });
+        toast(next ? '응모 완료로 표시했어요' : '완료를 풀었어' );
+        return;
+      }
+      const resBtn = e.target.closest('[data-entry-result]');
+      if (resBtn) {
+        const id = resBtn.dataset.entryId;
+        const value = resBtn.dataset.entryResult;
+        const on = resBtn.getAttribute('aria-pressed') === 'true';
+        applyEntryPatch(id, { result: on ? null : value });
+        toast(on ? '결과를 지웠어요'
+          : value === 'won' ? '당첨으로 남겼어요 🎉'
+            : value === 'wait' ? '발표대기로 남겼어요'
+              : '미당첨으로 남겼어요');
+      }
+    });
+  }
 
   /* 탭 링크(#work 같은 주소)로 바로 열기 */
   window.addEventListener('hashchange', () => {

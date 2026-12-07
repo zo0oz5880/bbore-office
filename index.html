@@ -10,7 +10,7 @@
 <meta property="og:description" content="미니 &amp; 바다 · 4개 파트 가동 중" />
 <meta property="og:image" content="assets/clay-office.jpg" />
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2226%22 fill=%22%230f172a%22/><text x=%2250%22 y=%2268%22 font-size=%2250%22 text-anchor=%22middle%22 fill=%22white%22 font-family=%22sans-serif%22>뽈</text></svg>" />
-<link rel="stylesheet" href="assets/style.css?v=20261202h" />
+<link rel="stylesheet" href="assets/style.css?v=20261207a" />
 </head>
 <body>
 <div class="app">
@@ -223,48 +223,48 @@
 
     <!-- 응모방 -->
     <section class="panel" id="panel-entries" role="tabpanel" aria-labelledby="tab-entries">
-      <div class="panel-head">
-        <h2>응모방</h2>
-        <span>핫딜헌터 · 2026-12-02</span>
+
+      <div class="entry-hero">
+        <div class="eh-row">
+          <div>
+            <span class="eh-kicker">ENTRY BOARD</span>
+            <h2 class="eh-title">온라인 응모 보드</h2>
+            <p class="eh-sub" id="entryHeroSub">핫딜헌터 · 오늘 마감 확인 중</p>
+          </div>
+          <div class="eh-score">
+            <span>확정 적립</span>
+            <b id="entryPoints">0P</b>
+            <small>쿠팡 리뷰</small>
+          </div>
+        </div>
+        <div class="entry-stats" id="entryStats"></div>
       </div>
 
-      <div class="card">
-        <div class="card-head">
-          <h3>오늘 응모 현황</h3>
-          <span class="hint" id="entryTotal">마감 54건</span>
-        </div>
-        <div class="stat-grid" id="entryStats"></div>
-        <p class="card-note" id="entryNote">오늘 마감 54건 중 대리 20건을 처리했어요.</p>
-      </div>
+      <div class="entry-chips" id="entryChips" role="group" aria-label="응모 상태 필터"></div>
+      <div id="entryCards"></div>
 
-      <div class="card">
-        <div class="card-head">
-          <h3>🐰 미니 완료</h3>
-          <span class="hint" id="miniDoneCount">12건</span>
+      <details class="fold">
+        <summary>🧾 폼에 넣을 내 정보 <span>이름 · 번호 · 계정</span></summary>
+        <div class="fold-body">
+          <div class="entry-id-card">
+            <span>이름 <b>김보람</b></span>
+            <span>휴대폰 <b>010-5066-1033</b></span>
+            <span>인스타그램 <b>@homebody_memo</b></span>
+          </div>
+          <p class="card-note" style="margin-top:8px;" id="entryNote">설문·폼에 그대로 붙여 넣으면 돼요.</p>
         </div>
-        <div class="entry-list" id="miniDoneList"></div>
-      </div>
+      </details>
 
-      <div class="card">
-        <div class="card-head">
-          <h3>🔑 키링 할당</h3>
-          <span class="hint" id="keyringCount">8건</span>
+      <details class="fold">
+        <summary>ℹ️ 응모방 사용법 <span>세 줄</span></summary>
+        <div class="fold-body">
+          <ul class="rules">
+            <li><b>바로 열기</b>를 누르면 이벤트 페이지가 새 창에서 열려요.</li>
+            <li><b>완료</b>를 누르면 이 기기와 다른 피클 화면에 바로 저장돼요. 다시 누르면 풀려요.</li>
+            <li>발표가 나면 카드 아래 <b>발표대기 · 당첨 · 미당첨</b>을 눌러 결과를 남겨 두세요.</li>
+          </ul>
         </div>
-        <p class="card-note entry-id">정보: 김보람 / 010-5066-1033 / @homebody_memo</p>
-        <div class="entry-list" id="keyringList"></div>
-      </div>
-
-      <div class="card">
-        <div class="card-head">
-          <h3>🙋 보람 님 직접</h3>
-          <span class="hint">스토리 · 로그인 · 유튜브</span>
-        </div>
-        <div class="entry-list" id="userList"></div>
-        <details class="fold-inner">
-          <summary>유튜브 9건 <span>구독·댓글</span></summary>
-          <div class="entry-list" id="youtubeList"></div>
-        </details>
-      </div>
+      </details>
     </section>
 
     <!-- 부업 -->
@@ -349,7 +349,7 @@
           <p class="card-note">Firebase Realtime Database <code>bbore-office</code> 아래 <code>bbori-office</code> 경로 하나에
             할 일·안건·메모·테마·협찬·리뷰 데이터가 함께 들어 있어요. 한 기기에서 고치면 다른 기기 화면에도 바로 반영돼요.</p>
           <ul class="rules">
-            <li>경로: <code>bbori-office</code> (tasks · minutes · notes · theme · motion · sponsors · reviews · bueop)</li>
+            <li>경로: <code>bbori-office</code> (tasks · minutes · notes · theme · motion · sponsors · reviews · bueop · entries)</li>
             <li>설정: <code>assets/app.js</code> 맨 위 <code>FIREBASE_CONFIG</code> (공개 웹 앱 설정 — 비밀값 아님)</li>
             <li>연결이 끊기면 이 브라우저에 먼저 저장해 두고, 다시 연결되면 올려요.</li>
           </ul>
@@ -366,6 +366,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/app.js?v=20261202h"></script>
+<script src="assets/app.js?v=20261207a"></script>
 </body>
 </html>
