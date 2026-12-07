@@ -772,14 +772,15 @@ function applyEntryPatch(id, patch) {
 function deadlineBadge(it, en) {
   if (it.state !== 'open') return '';
   if (it.due) return `<span class="eb dday">${esc(it.due)}</span>`;
-  const d = it.deadline || en.date;
+  const own = it.deadline;                      /* 항목 자체 마감일이 있을 때만 '지남'을 말합니다 */
+  const d = own || en.date;
   const n = daysUntil(d);
   if (n === null) return '';
+  if (n < 0) return own ? '<span class="eb">마감 지남</span>' : `<span class="eb">목록 ${esc(md(en.date))} 기준</span>`;
   if (n === 0) return '<span class="eb dday">오늘 마감</span>';
   if (n === 1) return '<span class="eb dday soon">내일 마감</span>';
-  if (n > 1 && n <= 7) return `<span class="eb dday soon">D-${n}</span>`;
-  if (n > 7) return `<span class="eb">~${esc(md(d))}</span>`;
-  return '<span class="eb">마감 지남</span>';
+  if (n <= 7) return `<span class="eb dday soon">D-${n}</span>`;
+  return `<span class="eb">~${esc(md(d))}</span>`;
 }
 
 function entryCard(it, en) {
