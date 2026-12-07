@@ -862,6 +862,12 @@ function renderEntries() {
     }).join('');
   }
 
+  const activeChip = chips && chips.querySelector('[aria-pressed="true"]');
+  if (activeChip) {
+    const target = activeChip.offsetLeft - (chips.clientWidth - activeChip.offsetWidth) / 2;
+    chips.scrollLeft = Math.max(0, target);
+  }
+
   const active = ENTRY_FILTERS.find(f => f.id === entryFilter) || ENTRY_FILTERS[0];
   const shown = items.filter(active.test);
   board.innerHTML = shown.length
